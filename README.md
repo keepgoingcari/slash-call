@@ -162,3 +162,8 @@ menubar/              the Swift menu bar app
 skill/call/SKILL.md   the /call command for Claude Code
 designs/              the design explorations the interface was chosen from
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The bundled Twilio Voice SDK in `src/callagent/web/vendor/` is
+Twilio's and stays under its own licence.
