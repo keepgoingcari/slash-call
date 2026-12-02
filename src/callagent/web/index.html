@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Agent</title>
+<style>
+:root {
+  /* Graphite Tape: neutral greys, the agent in white, the other person in yellow. */
+  --bg: #17181a; --panel: #1f2023; --raised: #26272b; --ink: #f2f2f2; --muted: #9a9b9f; --line: #303236;
+  --agent: #f2f2f2; --agent2: #a9abb0; --them: #ffd60a; --them2: #ffe873;
+  --agent-bg: #2a2b2f; --them-bg: #33300f; --ok: #4fd08a; --warn: #ffd60a; --warn-bg: #2c2a12; --bad: #ff7d6e;
+  --accent: #f2f2f2; --accent-ink: #17181a; --stage: #1b1c1f;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; height: 100vh; overflow: hidden; }
+button, input, textarea, select { font: inherit; color: inherit; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 8px 13px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.danger { color: var(--bad); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+input[type=text], textarea, select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); min-width: 0; }
+textarea { resize: vertical; min-height: 60px; }
+input:focus, textarea:focus, select:focus, .btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--agent) 60%, transparent); outline-offset: 1px; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
+
+/* top bar */
+header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+header h1 { font-size: 15px; margin: 0 6px 0 0; font-weight: 700; letter-spacing: -0.01em; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+.dot.on { background: var(--ok); }
+.ready { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.spacer { flex: 1; }
+
+/* stage */
+.stage { position: relative; height: 132px; background: var(--stage); border-top: 1px solid var(--line); overflow: hidden; }
+.callbar { display: flex; align-items: flex-start; gap: 12px; padding: 13px 20px 12px; border-bottom: 1px solid var(--line); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.who { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.sub { color: var(--muted); font-size: 13px; margin-top: 2px; max-width: 62ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill.live { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.pill.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.speaker { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 13px; letter-spacing: 0.02em; color: var(--muted); pointer-events: none; }
+.speaker b { font-weight: 650; }
+.speaker.agent b { color: var(--agent); } .speaker.them b { color: var(--them); } .speaker.wait b { color: var(--warn); }
+.legend { position: absolute; right: 20px; bottom: 8px; font-size: 11px; color: var(--muted); display: flex; gap: 12px; pointer-events: none; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+/* main */
+main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; min-height: 0; }
+.transcript { padding: 18px 20px; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.msg { max-width: min(680px, 86%); padding: 9px 14px; border-radius: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg small { display: block; font-size: 10.5px; margin-bottom: 2px; letter-spacing: 0.07em; font-weight: 650; }
+.msg.agent { background: var(--agent-bg); align-self: flex-start; } .msg.agent small { color: var(--agent); }
+.msg.them { background: var(--them-bg); align-self: flex-end; } .msg.them small { color: var(--them); }
+.msg.agent.live span::after { content: ""; display: inline-block; width: 7px; height: 15px; margin-left: 3px; background: var(--agent); vertical-align: -2px; animation: blink 0.8s infinite; }
+.msg.cut span::after { content: "  (cut off)"; color: var(--muted); font-size: 12px; }
+@keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.sys { align-self: center; font-size: 12px; color: var(--muted); text-align: center; max-width: 90%; }
+.sys.error { color: var(--bad); } .sys.you { color: var(--warn); }
+.summary { align-self: stretch; border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; background: var(--panel); }
+.summary b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 4px; }
+.empty { color: var(--muted); padding: 34px 18px; text-align: center; margin: auto; }
+.side { border-left: 1px solid var(--line); padding: 16px; overflow: auto; min-height: 0; }
+.decision { border: 1px solid var(--line); border-radius: 9px; padding: 13px; margin-bottom: 10px; background: var(--panel); }
+.decision.pending { border-color: var(--warn); background: var(--warn-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 18%, transparent); }
+.decision .q { font-weight: 650; margin-bottom: 4px; }
+.decision .ctx, .decision .rec { font-size: 13px; color: var(--muted); margin-bottom: 9px; }
+.decision .opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 9px; }
+.decision .opts .btn { text-align: left; white-space: normal; }
+.decision .ans { font-size: 13px; } .decision .ans b { color: var(--ok); }
+.row { display: flex; gap: 8px; align-items: center; }
+
+/* controls */
+footer { border-top: 1px solid var(--line); padding: 11px 16px; display: flex; gap: 8px; align-items: center; background: var(--panel); flex-wrap: wrap; }
+footer input { flex: 1 1 200px; }
+footer select { width: auto; max-width: 230px; flex: 0 1 230px; }
+.onair { flex: 1 1 200px; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; } .onair b { color: var(--ink); }
+[hidden] { display: none !important; }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 5; }
+.drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(390px, 94vw); background: var(--bg); border-right: 1px solid var(--line); padding: 18px; overflow: auto; transform: translateX(-102%); transition: transform 0.2s ease; z-index: 6; }
+body.drawer-open .scrim, body.settings-open .scrim { opacity: 1; pointer-events: auto; } body.drawer-open .drawer:not(.right) { transform: none; }
+.drawer.right { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--line); transform: translateX(102%); width: min(430px, 94vw); } body.settings-open .drawer.right { transform: none; }
+.hint { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.setgroup { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 4px; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 11px 0 4px; }
+.check { display: flex; gap: 8px; align-items: center; margin: 13px 0; font-size: 13px; color: var(--muted); } .check label { margin: 0; }
+.call-item { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; background: var(--panel); }
+.call-item.sel { border-color: var(--agent); }
+.call-item b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-item span { font-size: 12px; color: var(--muted); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.on { color: var(--ok); } .chip.off { color: var(--warn); }
+
+/* presenting: just the wave, the words and anything that needs an answer */
+body.present header .hide-present, body.present footer { display: none; }
+body.present { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+body.present .stage { height: clamp(170px, 28vh, 300px); }
+body.present main { grid-template-columns: minmax(0, 1fr); }
+body.present .side { display: none; }
+body.present.deciding main { grid-template-columns: minmax(0, 1fr) 380px; } body.present.deciding .side { display: block; }
+body.present .transcript { font-size: 19px; padding: 22px max(20px, calc(50vw - 520px)); } body.present .msg { max-width: 82%; padding: 12px 18px; }
+body.present .who { font-size: 30px; }
+
+@media (max-width: 860px) {
+  body { height: auto; overflow: auto; display: block; }
+  main { grid-template-columns: 1fr; } .side { border-left: 0; border-top: 1px solid var(--line); }
+  .transcript { max-height: 60vh; } .legend { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .msg.agent.live span::after { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Call Agent</h1>
+  <span class="ready" id="ready"><span class="dot" id="readydot"></span><span id="readytext">connecting</span></span>
+  <span class="spacer"></span>
+  <button class="btn ghost hide-present" id="opensettings">Settings</button>
+  <button class="btn ghost hide-present" id="opencalls">Calls</button>
+  <button class="btn primary hide-present" id="newcallbtn">New call</button>
+  <button class="btn" id="presentbtn" title="Full screen view for showing a call (P)">Present</button>
+</header>
+
+<div class="callbar">
+  <div><div class="who" id="who">No call yet</div><div class="sub" id="goal">Start one with New call.</div></div>
+  <span class="spacer"></span>
+  <button class="btn primary" id="joinbtn" hidden>Join the call on this Mac</button>
+  <span class="pill" id="statuspill" hidden></span>
+</div>
+
+<main>
+  <div class="transcript" id="transcript"><div class="empty">The live transcript appears here.</div></div>
+  <aside class="side">
+    <h2>Decisions for you</h2>
+    <div id="decisions"></div>
+  </aside>
+</main>
+
+<section class="stage" id="stage">
+  <canvas id="wave" aria-label="Live sound wave of the call"></canvas>
+  <div class="speaker" id="speaker"></div>
+  <div class="legend"><span><i style="background:var(--agent)"></i>Agent</span><span><i style="background:var(--them)"></i>Them</span><span id="wavekind"></span></div>
+</section>
+
+<footer>
+  <div class="onair" id="onair" hidden><span class="dot on"></span><b>You are on the call.</b><span>The agent is waiting and remembers the conversation.</span></div>
+  <input type="text" id="say" placeholder="Tell the agent something privately, e.g. “ask for a supervisor”" autocomplete="off">
+  <button class="btn" id="saybtn">Send</button>
+  <select id="livevoice" title="Change the agent's voice during the call"></select>
+  <button class="btn" id="listen" title="Hear the call on this Mac">Listen</button>
+  <button class="btn" id="mute" hidden>Mute</button>
+  <button class="btn primary" id="handback" hidden>Hand back to agent</button>
+  <button class="btn" id="takeover" title="Step in and talk on this Mac in place of the agent">Take over</button>
+  <button class="btn" id="takephone" title="Take over by ringing my phone instead">☎</button>
+  <button class="btn danger" id="hangup">Hang up</button>
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer">
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">New call</h2><button class="btn ghost" id="closedrawer">Close</button></div>
+  <form id="newcall">
+    <label for="to">Number</label>
+    <input type="text" id="to" placeholder="415-555-0134" autocomplete="off">
+    <label for="callwho">Who you are calling</label>
+    <input type="text" id="callwho" placeholder="Sam, my cousin" autocomplete="off">
+    <label for="callgoal">What you want from the call</label>
+    <textarea id="callgoal" placeholder="Say hi, tell them this is a test of my calling agent, and ask what day works for dinner."></textarea>
+    <label for="facts">The agent may share (one per line)</label>
+    <textarea id="facts" placeholder="I'm free Thursday or Saturday evening"></textarea>
+    <label for="ask">Check with me before (one per line)</label>
+    <textarea id="ask" placeholder="Agreeing to a day or time"></textarea>
+    <label for="voice">Voice</label>
+    <div class="row"><select id="voice"></select><button class="btn" type="button" id="preview" title="Play this voice here">▶ Hear it</button></div>
+    <div class="sys" id="previewnote" style="text-align:left;margin-top:6px"></div>
+    <div class="check"><input type="checkbox" id="sim"><label for="sim">Simulate (no phone call)</label></div>
+    <button class="btn primary" type="submit" id="callbtn">Call</button>
+    <div class="sys error" id="formerr" style="text-align:left;margin-top:8px"></div>
+  </form>
+  <h2 style="margin-top:24px">Calls</h2>
+  <div id="calls"></div>
+  <h2 style="margin-top:20px">Setup</h2>
+  <div class="chips" id="health"></div>
+</div>
+
+<div class="drawer right" id="settings">
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Settings</h2><button class="btn ghost" id="closesettings">Close</button></div>
+  <form id="setform">
+    <label for="s_owner_name">Your name</label>
+    <input type="text" id="s_owner_name" autocomplete="off">
+    <div class="hint">The agent says it is calling on behalf of this name.</div>
+    <label for="s_greeting_template">Opening line</label>
+    <textarea id="s_greeting_template"></textarea>
+    <div class="hint">{name} is the person called and {owner} is you. It must say the caller is an AI assistant.</div>
+    <div class="setgroup"></div>
+    <label for="s_default_voice">Voice</label>
+    <div class="row"><select id="s_default_voice"></select><button class="btn" type="button" id="s_preview">▶ Hear it</button></div>
+    <label for="s_model">Thinking model</label>
+    <select id="s_model"></select>
+    <div class="hint">A faster model replies sooner but judges tricky moments less well.</div>
+    <label for="s_effort">How hard it thinks before each reply</label>
+    <select id="s_effort"><option value="low">Low · quickest</option><option value="medium">Medium</option><option value="high">High · slowest</option></select>
+    <div class="setgroup"></div>
+    <label for="s_standing_ask_first">Always check with me before (one per line)</label>
+    <textarea id="s_standing_ask_first" placeholder="Agreeing to any new charge"></textarea>
+    <div class="hint">Added to every call. It already asks before payments, commitments and security questions.</div>
+    <label for="s_standing_facts">The agent may always share (one per line)</label>
+    <textarea id="s_standing_facts" placeholder="My callback number is 415-555-0100"></textarea>
+    <label for="s_decision_timeout">How long it waits for my answer (seconds)</label>
+    <input type="text" id="s_decision_timeout" inputmode="numeric">
+    <div class="setgroup"></div>
+    <label for="s_takeover_default">Take over puts me on</label>
+    <select id="s_takeover_default"><option value="mac">This Mac (microphone and speakers)</option><option value="phone">My phone (it rings)</option></select>
+    <label for="s_owner_phone">My phone number</label>
+    <input type="text" id="s_owner_phone" autocomplete="off">
+    <div class="check"><input type="checkbox" id="s_live_audio_levels"><label for="s_live_audio_levels">Sound wave and Listen use the call's real audio</label></div>
+    <div class="check"><input type="checkbox" id="s_auto_listen"><label for="s_auto_listen">Play each call through this Mac as soon as it is live</label></div>
+    <div class="check"><input type="checkbox" id="s_voicemail_detection"><label for="s_voicemail_detection">Detect voicemail (under a cent per call)</label></div>
+    <div class="hint" id="s_account"></div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" type="submit" id="s_save">Save</button><span class="sys" id="s_note" style="text-align:left"></span></div>
+  </form>
+</div>
+
+<script src="/live.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const state = { calls: new Map(), decisions: new Map(), selected: null, live: null, health: {}, voices: new Map() };
+const STATUS_LABEL = { created: "Starting", dialing: "Dialing", ringing: "Ringing", "in-progress": "Live", ended: "Ended", failed: "Failed" };
+const isActive = (c) => c && !["ended", "failed"].includes(c.status);
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+/* ------------------------------------------------------------------ sound wave */
+const wave = {
+  canvas: $("wave"), ctx: $("wave").getContext("2d"),
+  level: { agent: 0, them: 0 }, target: { agent: 0, them: 0 }, heard: { agent: 0, them: 0 },
+  real: false, last: performance.now(),
+};
+function colors() {
+  const s = getComputedStyle(document.documentElement);
+  return { agent: [s.getPropertyValue("--agent").trim(), s.getPropertyValue("--agent2").trim()], them: [s.getPropertyValue("--them").trim(), s.getPropertyValue("--them2").trim()], line: s.getPropertyValue("--line").trim() };
+}
+let palette = colors();
+function sizeCanvas() {
+  const r = wave.canvas.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+  wave.canvas.width = Math.round(r.width * d); wave.canvas.height = Math.round(r.height * d); wave.ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+new ResizeObserver(sizeCanvas).observe(wave.canvas);
+function setLevel(who, v) { wave.target[who] = v; wave.heard[who] = performance.now(); }
+function pulse(who, v) { if (!wave.real) setLevel(who, Math.max(wave.target[who], v)); }  // estimate when no live audio
+wave.tape = []; wave.lastTape = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - wave.last) / 1000); wave.last = now;
+  const r = wave.canvas.getBoundingClientRect(), w = r.width, h = r.height, c = wave.ctx, mid = h * 0.46;
+  for (const who of ["them", "agent"]) {
+    if (now - wave.heard[who] > 160) wave.target[who] *= Math.pow(0.02, dt);        // nothing heard lately: fall silent
+    const k = wave.target[who] > wave.level[who] ? 22 : 9;                           // quick attack, softer release
+    wave.level[who] += (wave.target[who] - wave.level[who]) * Math.min(1, dt * k);
+  }
+  // The tape only runs during a live call. Before one it is empty; after one it stays as it ended.
+  const shown = state.calls.get(state.selected), running = !!(shown && shown.status === "in-progress");
+  if (running && now - wave.lastTape > 50) { wave.lastTape = now; wave.tape.push([wave.level.agent, wave.level.them]); if (wave.tape.length > 600) wave.tape.shift(); }
+  c.clearRect(0, 0, w, h);
+  c.globalAlpha = 1; c.fillStyle = palette.line; c.fillRect(0, mid, w, 1);
+  const step = 6, n = Math.ceil(w / step);
+  for (let i = 0; i < n; i++) {
+    const s = wave.tape[wave.tape.length - 1 - i]; if (!s) break;
+    const who = s[0] >= s[1] ? "agent" : "them", v = Math.max(1.5, Math.max(s[0], s[1]) * h * 0.4), x = w - 10 - (i + 1) * step;
+    c.globalAlpha = 0.28 + 0.72 * (1 - i / n); c.fillStyle = palette[who][0];
+    c.beginPath(); c.roundRect ? c.roundRect(x, mid - v, step - 2.5, v * 2, 1.5) : c.rect(x, mid - v, step - 2.5, v * 2); c.fill();
+  }
+  if (running) { c.globalAlpha = 1; c.fillStyle = palette.agent[0]; c.fillRect(w - 9, mid - h * 0.36, 2, h * 0.72); }   // the playhead: now
+  renderSpeaker();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function voiceName(c) { const v = state.voices.get(c.voice); return v ? v.label.split(" · ")[0] : "The agent"; }
+let lastSpeaker = "";
+function renderSpeaker() {
+  const c = state.calls.get(state.selected), box = $("speaker");
+  let cls = "", parts = ["", "", ""];
+  if (isActive(c) && c.status === "in-progress") {
+    const a = wave.level.agent > 0.09, t = wave.level.them > 0.09, name = (c.who || "They").split(",")[0];
+    if (c.owner_on) { cls = t && !a ? "them" : "agent"; parts = t && !a ? ["", name, " is speaking"] : a ? ["", "You", " are speaking"] : ["You are on the call", "", ""]; }
+    else if (c.agent_state === "waiting_owner" && !a && !t) { cls = "wait"; parts = ["", "Waiting on your decision", ""]; }
+    else if (a && wave.level.agent >= wave.level.them) { cls = "agent"; parts = ["", voiceName(c), " is speaking"]; }
+    else if (t) { cls = "them"; parts = ["", name, " is speaking"]; }
+    else if (c.agent_state === "thinking") parts = ["Thinking", "", ""];
+    else parts = ["Listening", "", ""];
+  } else if (isActive(c)) parts = [STATUS_LABEL[c.status] || "", "", ""];
+  const key = cls + parts.join("|");
+  if (key === lastSpeaker) return; lastSpeaker = key;
+  box.className = "speaker " + cls; box.replaceChildren(document.createTextNode(parts[0]), el("b", null, parts[1]), document.createTextNode(parts[2]));
+}
+
+/* ------------------------------------------------------------------ header and stage */
+function renderHealth() {
+  const h = state.health, box = $("health"); box.replaceChildren();
+  const items = [["Claude key", h.anthropic_key], ["Twilio", h.twilio_account && h.twilio_token], ["Tunnel", !!h.public_url], ["Iterated inbox", h.iterated], ["Take over on this Mac", h.voice_client], ["Take over by phone", h.owner_phone]];
+  for (const [label, ok] of items) box.append(el("span", "chip " + (ok ? "on" : "off"), label + (ok ? "" : " not set")));
+  if (h.model) box.append(el("span", "chip", h.model));
+  const ready = h.anthropic_key && h.twilio_account && h.twilio_token && h.public_url;
+  $("readydot").className = "dot" + (ready ? " on" : ""); $("readytext").textContent = ready ? "Ready to call" : "Simulation only";
+  if (!ready) $("sim").checked = true;
+}
+function fmt(seconds) { const s = Math.max(0, Math.floor(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function renderStage() {
+  const c = state.calls.get(state.selected), active = isActive(c);
+  const live = CallLive.state, on = !!(active && c.owner_on), mine = !!(c && live.joined === c.id), real = active && !c.simulate, h = state.health;
+  $("hangup").disabled = !active;
+  for (const id of ["say", "saybtn", "livevoice"]) { $(id).disabled = !active; $(id).hidden = on; }
+  $("onair").hidden = !on; $("mute").hidden = !mine; $("handback").hidden = !mine;
+  $("mute").textContent = live.muted ? "Unmute" : "Mute";
+  $("listen").hidden = on; $("listen").disabled = !real || c.status !== "in-progress"; $("listen").textContent = c && live.listening === c.id ? (live.blocked ? "Click to hear" : "Stop listening") : "Listen";
+  CallLive.autoListen(c, h.auto_listen);
+  $("takeover").hidden = on; $("takeover").disabled = !real || live.joining || !(h.voice_client || h.owner_phone); $("takeover").textContent = live.joining ? "Joining…" : "Take over";
+  $("takephone").hidden = on || !(h.voice_client && h.owner_phone); $("takephone").disabled = !real;
+  $("joinbtn").hidden = !(real && joinRequest === c.id && !on && !live.joining && h.voice_client);
+  $("who").textContent = c ? (c.who || c.to) : "No call yet";
+  $("goal").textContent = c ? c.goal : "Start one with New call.";
+  $("statuspill").hidden = !c;
+  if (c) { $("statuspill").className = "pill" + (c.status === "in-progress" ? " live" : c.status === "failed" ? " bad" : ""); tick(); if (active && c.voice) $("livevoice").value = c.voice; }
+  $("wavekind").textContent = !active ? "" : wave.real ? "live audio" : "estimated";
+}
+function tick() {
+  const c = state.calls.get(state.selected); if (!c) return;
+  const label = STATUS_LABEL[c.status] || c.status;
+  $("statuspill").textContent = c.started ? `${label} · ${fmt((c.ended || Date.now() / 1000) - c.started)}` : label;
+}
+setInterval(tick, 1000);
+function renderCalls() {
+  const box = $("calls"); box.replaceChildren();
+  const calls = [...state.calls.values()].sort((a, b) => b.created - a.created);
+  if (!calls.length) box.append(el("div", "sys", "None yet."));
+  for (const c of calls) {
+    const item = el("div", "call-item" + (c.id === state.selected ? " sel" : ""));
+    item.append(el("b", null, c.who || c.to), el("span", null, `${STATUS_LABEL[c.status] || c.status}${c.simulate ? " · simulated" : ""} · ${new Date(c.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`));
+    item.onclick = () => { select(c.id); drawer(false); };
+    box.append(item);
+  }
+}
+
+/* ------------------------------------------------------------------ transcript */
+function scrollDown() { const t = $("transcript"); t.scrollTop = t.scrollHeight; }
+function clearEmpty() { const e = $("transcript").querySelector(".empty"); if (e) e.remove(); }
+function bubble(kind, text) {
+  clearEmpty();
+  const b = el("div", "msg " + kind), c = state.calls.get(state.selected);
+  b.append(el("small", null, kind === "agent" ? "AGENT" : ((c && c.who) || "THEM").split(",")[0].toUpperCase()), el("span", null, text));
+  $("transcript").append(b); return b;
+}
+function sys(text, cls) { clearEmpty(); $("transcript").append(el("div", "sys" + (cls ? " " + cls : ""), text)); }
+function apply(ev, replay) {
+  if (ev.call_id !== state.selected) return;
+  switch (ev.type) {
+    case "level": wave.real = true; setLevel(ev.who, ev.v); return;
+    case "agent_start": state.live = bubble("agent", ""); state.live.classList.add("live"); break;
+    case "agent_token":
+      if (!state.live) { state.live = bubble("agent", ""); state.live.classList.add("live"); }
+      state.live.lastChild.textContent += ev.text; pulse("agent", 0.45 + Math.random() * 0.4); break;
+    case "agent_end": {
+      const b = state.live || bubble("agent", "");
+      b.lastChild.textContent = ev.text; b.classList.remove("live"); if (ev.interrupted) b.classList.add("cut");
+      if (!ev.text.trim()) b.remove();
+      state.live = null; break;
+    }
+    case "callee": bubble("them", ev.text); if (!replay) pulse("them", 0.7); break;
+    case "note": if (!/^Live audio connected/.test(ev.text)) sys(ev.text, ev.level === "error" ? "error" : ""); break;
+    case "tool": if (ev.name !== "stay_silent") sys(ev.text); break;
+    case "whisper": sys("You told the agent: " + ev.text, "you"); break;
+    case "decision": {
+      const d = ev.decision;
+      if (d.status === "pending") sys("The agent is asking you: " + d.question, "you");
+      else if (d.status === "answered") sys("You answered: " + d.answer, "you");
+      else sys("No answer in time for: " + d.question, "you");
+      break;
+    }
+    case "call": {
+      const c = ev.call;
+      if (c.status === "failed" && c.error) sys(c.error, "error");
+      if (c.status === "ended" && !document.querySelector(".summary")) {
+        if (c.summary) { clearEmpty(); const s = el("div", "summary"); s.append(el("b", null, "Summary" + (c.outcome ? " · " + c.outcome.replace(/_/g, " ") : "")), el("span", null, c.summary)); $("transcript").append(s); }
+        else sys("Call ended.");
+      }
+      break;
+    }
+  }
+  if (!replay) scrollDown();
+}
+function select(id) {
+  state.selected = id; state.live = null; wave.real = false; wave.target.agent = wave.target.them = 0; wave.tape = [];
+  $("transcript").replaceChildren(el("div", "empty", "The live transcript appears here."));
+  const c = state.calls.get(id);
+  if (c) for (const ev of c.events || []) apply(ev, true);
+  renderCalls(); renderStage(); scrollDown();
+}
+
+/* ------------------------------------------------------------------ decisions */
+function renderDecisions() {
+  const box = $("decisions"); box.replaceChildren();
+  const all = [...state.decisions.values()].sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || b.created - a.created);
+  if (!all.length) box.append(el("div", "sys", "Nothing is waiting on you."));
+  for (const d of all) {
+    const card = el("div", "decision " + d.status);
+    card.append(el("div", "q", d.question));
+    if (d.context) card.append(el("div", "ctx", d.context));
+    if (d.status === "pending") {
+      const opts = el("div", "opts");
+      d.options.forEach((o) => { const b = el("button", "btn", o); b.onclick = () => answer(d.id, o); opts.append(b); });
+      card.append(opts);
+      if (d.recommendation) card.append(el("div", "rec", "Agent suggests: " + d.recommendation));
+      const row = el("div", "row"), input = el("input"); input.type = "text"; input.placeholder = "Or type your own answer";
+      const go = el("button", "btn primary", "Send"), send = () => input.value.trim() && answer(d.id, input.value.trim());
+      go.onclick = send; input.onkeydown = (e) => { if (e.key === "Enter") send(); };
+      row.append(input, go); card.append(row);
+    } else {
+      const a = el("div", "ans");
+      if (d.status === "answered") a.append(el("b", null, d.answer), document.createTextNode(d.answered_via ? "  · via " + d.answered_via : ""));
+      else a.textContent = "Timed out with no answer.";
+      card.append(a);
+    }
+    box.append(card);
+  }
+  const waiting = all.filter((d) => d.status === "pending").length;
+  document.body.classList.toggle("deciding", waiting > 0);
+  document.title = waiting ? `(${waiting}) Decision needed · Call Agent` : "Call Agent";
+}
+async function answer(id, text) { try { await post("/api/decisions/" + id, { answer: text, via: "interface" }); } catch (e) { sys(e.message, "error"); scrollDown(); } }
+function beep() {
+  try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.18); } catch (e) { /* not allowed yet */ }
+}
+
+/* ------------------------------------------------------------------ live events */
+function onEvent(ev) {
+  if (ev.type === "snapshot") {
+    state.calls.clear(); state.decisions.clear();
+    for (const c of ev.calls) state.calls.set(c.id, c);
+    for (const d of ev.decisions) state.decisions.set(d.id, d);
+    state.health = ev.health || state.health;
+    const calls = [...state.calls.values()];
+    const pick = state.calls.has(state.selected) ? state.selected : (calls.filter(isActive).pop() || calls[calls.length - 1] || {}).id;
+    renderHealth(); renderDecisions();
+    if (pick) select(pick); else { renderCalls(); renderStage(); }
+    return;
+  }
+  if (ev.type === "level") { const was = wave.real; apply(ev, false); if (!was && wave.real) renderStage(); return; }
+  let c = state.calls.get(ev.call_id);
+  if (ev.type === "call") {
+    const events = c ? c.events : [];
+    c = { ...ev.call, events }; state.calls.set(c.id, c);
+    if (!state.selected || events.length === 0) { c.events.push(ev); select(c.id); return; }
+  }
+  if (!c) return;
+  if (ev.type !== "agent_token") c.events.push(ev);
+  if (ev.type === "state") c.agent_state = ev.state;
+  if (ev.type === "decision") { state.decisions.set(ev.decision.id, ev.decision); renderDecisions(); if (ev.decision.status === "pending") beep(); }
+  apply(ev, false);
+  if (ev.type === "call" || ev.type === "state") { renderCalls(); renderStage(); }
+}
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = (m) => onEvent(JSON.parse(m.data));
+  ws.onclose = () => { $("readydot").className = "dot"; $("readytext").textContent = "reconnecting"; setTimeout(connect, 1500); };
+}
+
+/* ------------------------------------------------------------------ voices */
+let player = null;
+function previewState() {
+  const v = state.voices.get($("voice").value);
+  $("preview").disabled = !(v && v.preview);
+  $("previewnote").className = "sys";
+  $("previewnote").textContent = !state.previewOn ? "Previews need an ElevenLabs key." : v && !v.preview ? "No preview for this maker. It plays on a call only." : "Sounds richer here than on a phone line.";
+}
+fetch("/api/voices").then((r) => r.json()).then((data) => {
+  state.previewOn = data.preview;
+  const first = "Black American voices (ElevenLabs v4)";
+  for (const target of ["voice", "livevoice"]) {
+    const groups = new Map();
+    for (const v of data.voices) {
+      state.voices.set(v.id, v);
+      if (!groups.has(v.group)) { const g = document.createElement("optgroup"); g.label = v.group; groups.set(v.group, g); }
+      const o = el("option", null, v.label); o.value = v.id; if (v.id === data.default) o.selected = true; groups.get(v.group).append(o);
+    }
+    for (const [, g] of [...groups].sort((a, b) => (a[0] === first ? -1 : b[0] === first ? 1 : 0))) $(target).append(g);
+  }
+  previewState(); renderStage();
+  if (data.preview_error) { $("previewnote").textContent = data.preview_error; $("previewnote").className = "sys error"; }
+}).catch(() => {});
+$("voice").onchange = previewState;
+$("preview").onclick = async () => {
+  if (player) { player.pause(); player = null; }
+  $("preview").disabled = true; $("previewnote").className = "sys"; $("previewnote").textContent = "Generating…";
+  try {
+    const r = await fetch(`/api/voices/${encodeURIComponent($("voice").value)}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Preview failed");
+    player = new Audio(URL.createObjectURL(await r.blob())); await player.play();
+    $("previewnote").textContent = "Playing. Sounds richer here than on a phone line.";
+  } catch (e) { $("previewnote").textContent = e.message; $("previewnote").className = "sys error"; }
+  $("preview").disabled = false;
+};
+$("livevoice").onchange = async () => { try { await post(`/api/calls/${state.selected}/voice`, { voice: $("livevoice").value }); } catch (e) { sys(e.message, "error"); scrollDown(); } };
+
+/* ------------------------------------------------------------------ controls */
+function drawer(open) { document.body.classList.toggle("drawer-open", open); if (open) setTimeout(() => $("to").focus(), 150); }
+$("newcallbtn").onclick = $("opencalls").onclick = () => drawer(true);
+$("closedrawer").onclick = () => drawer(false);
+$("scrim").onclick = () => { drawer(false); settingsDrawer(false); };
+async function present(on) {
+  document.body.classList.toggle("present", on); $("presentbtn").textContent = on ? "Exit" : "Present";
+  try { if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen(); else if (!on && document.fullscreenElement) await document.exitFullscreen(); } catch (e) { /* full screen refused; the layout still switches */ }
+  scrollDown();
+}
+$("presentbtn").onclick = () => present(!document.body.classList.contains("present"));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("present")) present(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea, select")) return;
+  if (e.key === "p" || e.key === "P") present(!document.body.classList.contains("present"));
+  if (e.key === "Escape") { drawer(false); settingsDrawer(false); }
+});
+$("newcall").onsubmit = async (e) => {
+  e.preventDefault(); $("formerr").textContent = ""; $("callbtn").disabled = true;
+  const lines = (id) => $(id).value.split("\n").map((s) => s.trim()).filter(Boolean);
+  try {
+    const call = await post("/api/calls", { to: $("to").value, who: $("callwho").value, goal: $("callgoal").value, facts: lines("facts"), ask_first: lines("ask"), voice: $("voice").value, simulate: $("sim").checked });
+    state.selected = call.id; drawer(false);
+    if ($("sim").checked) sys(`Simulated call. In a terminal run: callagent sim ${call.id}`);
+  } catch (err) { $("formerr").textContent = err.message; }
+  $("callbtn").disabled = false;
+};
+const sendSay = async () => { const text = $("say").value.trim(); if (!text || !state.selected) return; $("say").value = ""; try { await post(`/api/calls/${state.selected}/instruct`, { text }); } catch (e) { sys(e.message, "error"); scrollDown(); } };
+$("saybtn").onclick = sendSay; $("say").onkeydown = (e) => e.key === "Enter" && sendSay();
+$("hangup").onclick = async () => { try { await post(`/api/calls/${state.selected}/hangup`); } catch (e) { sys(e.message, "error"); } };
+let joinRequest = new URLSearchParams(location.search).get("join");
+CallLive.onChange = () => renderStage();
+async function takeOver() {
+  joinRequest = null;
+  try { if (state.health.voice_client && state.health.takeover_default !== "phone") await CallLive.join(state.selected); else await CallLive.takeOverByPhone(state.selected); }
+  catch (e) { sys(e.message, "error"); scrollDown(); renderStage(); }
+}
+$("takeover").onclick = $("joinbtn").onclick = takeOver;
+$("takephone").onclick = async () => { try { await CallLive.takeOverByPhone(state.selected); } catch (e) { sys(e.message, "error"); scrollDown(); } };
+$("handback").onclick = async () => { try { await CallLive.handBack(); } catch (e) { sys(e.message, "error"); scrollDown(); } };
+$("mute").onclick = () => CallLive.toggleMute();
+$("listen").onclick = () => { const c = state.calls.get(state.selected); if (!c) return; CallLive.state.listening === c.id && !CallLive.state.blocked ? CallLive.stopListening() : CallLive.listen(c.id); };
+/* ------------------------------------------------------------------ settings */
+const SETTING_KEYS = ["owner_name", "greeting_template", "default_voice", "model", "effort", "standing_ask_first", "standing_facts", "decision_timeout", "takeover_default", "owner_phone", "live_audio_levels", "auto_listen", "voicemail_detection"];
+function settingsDrawer(open) { document.body.classList.toggle("settings-open", open); if (open) loadSettings(); }
+async function loadSettings() {
+  const data = await (await fetch("/api/settings")).json(), v = data.settings;
+  $("s_model").replaceChildren(...data.models.map((m) => { const o = el("option", null, m.label); o.value = m.id; return o; }));
+  $("s_default_voice").replaceChildren(...[...$("voice").children].map((g) => g.cloneNode(true)));
+  for (const key of SETTING_KEYS) { const f = $("s_" + key); if (f.type === "checkbox") f.checked = !!v[key]; else f.value = Array.isArray(v[key]) ? v[key].join("\n") : v[key]; }
+  $("s_account").textContent = `Calls go out from ${data.account.number || "no number yet"}. Taking over on this Mac is ${data.account.mac_takeover ? "ready" : "not set up"}.`;
+  $("s_note").textContent = "";
+}
+$("setform").onsubmit = async (e) => {
+  e.preventDefault(); const body = {};
+  for (const key of SETTING_KEYS) { const f = $("s_" + key); body[key] = f.type === "checkbox" ? f.checked : f.tagName === "TEXTAREA" && key.startsWith("standing") ? f.value.split("\n") : f.value; }
+  $("s_note").className = "sys";
+  try {
+    const data = await post("/api/settings", body); state.health = data.health; renderHealth(); renderStage();
+    for (const o of $("voice").options) o.selected = o.value === data.settings.default_voice;
+    $("s_note").textContent = "Saved. Applies from the next call.";
+  } catch (err) { $("s_note").textContent = err.message; $("s_note").className = "sys error"; }
+};
+$("s_preview").onclick = async () => {
+  if (player) { player.pause(); player = null; }
+  try {
+    const r = await fetch(`/api/voices/${encodeURIComponent($("s_default_voice").value)}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Preview failed");
+    player = new Audio(URL.createObjectURL(await r.blob())); await player.play();
+  } catch (err) { $("s_note").textContent = err.message; $("s_note").className = "sys error"; }
+};
+$("opensettings").onclick = () => settingsDrawer(true);
+$("closesettings").onclick = () => settingsDrawer(false);
+renderStage(); renderDecisions(); connect();
+</script>
+</body>
+</html>

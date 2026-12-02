@@ -1,0 +1,9 @@
+config.toml
+calls/
+.venv/
+__pycache__/
+*.pyc
+contacts.json
+settings.json
+menubar/*.app/
+.DS_Store

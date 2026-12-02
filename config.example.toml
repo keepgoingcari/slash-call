@@ -1,0 +1,19 @@
+# Copy to config.toml and fill in. Nothing in this file is a secret.
+# Secrets come from the environment: ANTHROPIC_API_KEY and TWILIO_AUTH_TOKEN.
+
+owner_name = "Alex"            # who the agent says it is calling for
+owner_phone = ""               # your mobile, E.164 (+1...), used for "take over"
+
+twilio_account_sid = ""        # starts with AC
+twilio_from_number = ""        # your Twilio number, E.164
+twilio_api_key_sid = ""        # SK..., optional: lets you take over a call from this Mac
+
+public_url = ""                # leave empty to start an ngrok tunnel automatically
+public_port = 47610            # Twilio-facing routes only
+private_port = 47611           # interface + API, bound to 127.0.0.1
+
+model = "claude-opus-5-5"
+effort = "low"                 # low keeps replies fast on a live call
+default_voice = "eleven-v4"    # a voice id from: callagent voices
+tts_provider = ""              # empty = Twilio default (ElevenLabs)
+voice = ""                     # empty = provider default

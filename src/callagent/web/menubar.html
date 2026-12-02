@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Agent</title>
+<style>
+/* Glass Strip: the panel that drops from the menu bar. The Mac app supplies the frosted glass behind it. */
+:root { --ink: #f2f2f2; --muted: rgba(242, 242, 242, 0.62); --btn: rgba(255, 255, 255, 0.1); --line: rgba(255, 255, 255, 0.13); --well: rgba(255, 255, 255, 0.06); --agent: #f2f2f2; --them: #ffd60a; --ok: #4fd08a; --warn: #ffd60a; --warn-bg: rgba(255, 214, 10, 0.13); --bad: #ff7d6e; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { color: var(--ink); font: 13px/1.38 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
+body.browser { background: #2a2118; padding: 30px; } body.browser #root { background: rgba(31, 32, 35, 0.86); border: 1px solid var(--line); border-radius: 18px; }
+#root { width: 340px; padding: 13px; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.wavebox { width: 128px; height: 44px; flex: none; border-radius: 11px; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+.wavebox canvas { width: 100%; height: 100%; display: block; }
+.who { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live { color: var(--ok); } .grow { flex: 1; min-width: 0; }
+.rb { width: 32px; height: 32px; border-radius: 50%; background: var(--btn); border: 1px solid var(--line); color: var(--ink); display: grid; place-items: center; font-size: 14px; flex: none; cursor: pointer; padding: 0; font-family: inherit; }
+.rb.bad { color: var(--bad); } .rb:hover, .pb:hover, .opt:hover { background: rgba(255, 255, 255, 0.18); } .rb:disabled, .pb:disabled { opacity: 0.38; cursor: default; }
+.line { font-size: 13px; min-height: 18px; }
+.line small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; }
+.line.agent small { color: var(--agent); opacity: 0.75; } .line.them small { color: var(--them); } .line.idle { color: var(--muted); }
+.line.typing span::after { content: ""; display: inline-block; width: 5px; height: 12px; background: var(--agent); margin-left: 3px; vertical-align: -2px; animation: blink 0.8s infinite; }
+@keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.decision { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 11px; padding: 10px; }
+.decision .q { font-weight: 650; margin-bottom: 3px; } .decision .ctx { color: var(--muted); font-size: 11.5px; margin-bottom: 8px; }
+.decision .opts { display: flex; flex-direction: column; gap: 5px; margin-bottom: 7px; }
+.opt { text-align: left; border: 1px solid var(--line); background: var(--btn); border-radius: 8px; padding: 6px 9px; font: inherit; color: inherit; cursor: pointer; }
+input { width: 100%; border: 1px solid var(--line); background: var(--well); border-radius: 8px; padding: 7px 10px; font: inherit; color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; }
+input::placeholder { color: var(--muted); } input:focus { border-color: rgba(255, 255, 255, 0.4); } input:disabled { opacity: 0.45; }
+.buttons { display: flex; gap: 6px; }
+.pb { flex: 1; text-align: center; border: 1px solid var(--line); background: var(--btn); border-radius: 8px; padding: 6px 4px; font: inherit; font-size: 12px; color: inherit; cursor: pointer; white-space: nowrap; }
+.onair { font-size: 12.5px; color: var(--muted); } .onair b { color: var(--ok); }
+.rb.active { background: var(--ink); color: #17181a; }
+[hidden] { display: none !important; }
+.note { font-size: 11.5px; color: var(--bad); display: none; }
+.badge { background: var(--warn); color: #17181a; font-weight: 700; font-size: 10.5px; border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="row">
+    <div class="wavebox"><canvas id="wave"></canvas></div>
+    <div class="grow"><div class="who" id="who">No call</div><div class="sub" id="sub">Nothing in progress</div></div>
+    <button class="rb" id="listen" title="Hear the call on this Mac">♪</button>
+    <button class="rb bad" id="hangup" title="Hang up">✕</button>
+  </div>
+  <div class="line idle" id="line"><span>Start a call from the window.</span></div>
+  <div class="onair" id="onair" hidden><b>You are on the call.</b> The agent is waiting.</div>
+  <div class="buttons" id="minebtns" hidden><button class="pb" id="mute">Mute</button><button class="pb" id="handback">Hand back to agent</button></div>
+  <div id="decisions"></div>
+  <input type="text" id="say" placeholder="Message the agent privately, then Return" autocomplete="off">
+  <div class="buttons">
+    <button class="pb" id="takeover" title="Ring your phone and join the call">Take over</button>
+    <button class="pb" id="decbtn">Decisions</button>
+    <button class="pb" id="openwin">Open window</button>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+
+<script src="/live.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bar;
+if (!native) document.body.classList.add("browser");
+const tell = (message) => { if (native) native.postMessage(message); };
+const state = { calls: new Map(), decisions: new Map(), health: {}, typing: "", showAll: false };
+const level = { agent: 0, them: 0 }, target = { agent: 0, them: 0 }, heard = { agent: 0, them: 0 };
+let real = false;
+const isActive = (c) => c && !["ended", "failed"].includes(c.status);
+function current() { const calls = [...state.calls.values()].sort((a, b) => a.created - b.created); return calls.filter(isActive).pop() || calls[calls.length - 1]; }
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+function fail(message) { $("note").textContent = message; $("note").style.display = "block"; setTimeout(() => { $("note").style.display = "none"; }, 5000); }
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function timer(c) { return c && c.started ? fmt((c.ended || Date.now() / 1000) - c.started) : ""; }
+
+function lastLine(c) {
+  if (state.typing) return ["agent", state.typing, true];
+  const events = (c && c.events) || [];
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === "callee") return ["them", e.text, false];
+    if (e.type === "agent_end" && e.text.trim()) return ["agent", e.text, false];
+  }
+  return null;
+}
+function render() {
+  const c = current(), active = isActive(c), pending = [...state.decisions.values()].filter((d) => d.status === "pending");
+  $("who").textContent = c ? (c.who || c.to) : "No call";
+  const sub = $("sub"); sub.replaceChildren();
+  if (!c) sub.textContent = "Nothing in progress";
+  else if (c.status === "in-progress") { sub.append(el("span", "live", "Live"), document.createTextNode(" · " + timer(c))); }
+  else sub.textContent = ({ created: "Starting", dialing: "Dialing…", ringing: "Ringing…", ended: "Ended · " + timer(c), failed: "Failed" })[c.status] || c.status;
+  const line = $("line"), last = lastLine(c); line.replaceChildren();
+  if (c && c.status === "ended" && c.summary) { line.className = "line"; line.append(el("small", null, "SUMMARY"), el("span", null, c.summary.length > 170 ? c.summary.slice(0, 168) + "…" : c.summary)); }
+  else if (last) { line.className = "line " + last[0] + (last[2] ? " typing" : ""); line.append(el("small", null, last[0] === "agent" ? "AGENT" : (c.who || "THEM").split(",")[0].toUpperCase()), el("span", null, last[1])); }
+  else { line.className = "line idle"; line.append(el("span", null, c ? "Waiting for the call to connect." : "Start a call from the window.")); }
+  const live = CallLive.state, on = !!(active && c.owner_on), mine = !!(c && live.joined === c.id), realCall = active && !c.simulate, h = state.health;
+  $("hangup").disabled = !active; $("say").disabled = !active; $("say").hidden = on;
+  $("onair").hidden = !on; $("minebtns").hidden = !mine; $("mute").textContent = live.muted ? "Unmute" : "Mute";
+  $("listen").hidden = on; $("listen").disabled = !realCall || c.status !== "in-progress"; $("listen").classList.toggle("active", !!(c && live.listening === c.id));
+  CallLive.autoListen(c, h.auto_listen);
+  $("takeover").hidden = on; $("takeover").disabled = !realCall || live.joining || !(h.voice_client || h.owner_phone); $("takeover").textContent = live.joining ? "Joining…" : "Take over";
+  const box = $("decisions"); box.replaceChildren();
+  const shown = state.showAll ? [...state.decisions.values()].sort((a, b) => b.created - a.created).slice(0, 4) : pending;
+  for (const d of shown) {
+    const card = el("div", "decision"); card.append(el("div", "q", d.question));
+    if (d.status === "pending") {
+      if (d.context) card.append(el("div", "ctx", d.context));
+      const opts = el("div", "opts");
+      d.options.forEach((o) => { const b = el("button", "opt", o); b.onclick = () => answer(d.id, o); opts.append(b); });
+      const own = el("input"); own.type = "text"; own.placeholder = "Or type your own answer, then Return";
+      own.onkeydown = (e) => { if (e.key === "Enter" && own.value.trim()) answer(d.id, own.value.trim()); };
+      card.append(opts, own);
+    } else { card.style.borderColor = "var(--line)"; card.style.background = "var(--well)"; card.append(el("div", "ctx", d.status === "answered" ? "You answered: " + d.answer : "Timed out with no answer.")); }
+    box.append(card);
+  }
+  if (state.showAll && !shown.length) box.append(el("div", "line idle", "No decisions yet."));
+  const btn = $("decbtn"); btn.replaceChildren(document.createTextNode(state.showAll ? "Hide decisions" : "Decisions"));
+  if (pending.length && !state.showAll) btn.append(el("span", "badge", String(pending.length)));
+  tell({ live: !!(c && c.status === "in-progress"), ringing: !!(c && ["dialing", "ringing"].includes(c.status)), timer: timer(c), decisions: pending.length });
+}
+async function answer(id, text) { try { await post("/api/decisions/" + id, { answer: text, via: "menu bar" }); } catch (e) { fail(e.message); } }
+
+function onEvent(ev) {
+  if (ev.type === "snapshot") {
+    state.calls.clear(); state.decisions.clear();
+    for (const c of ev.calls) state.calls.set(c.id, c);
+    for (const d of ev.decisions) state.decisions.set(d.id, d);
+    state.health = ev.health || {}; render(); return;
+  }
+  if (ev.type === "level") { real = true; target[ev.who] = ev.v; heard[ev.who] = performance.now(); return; }
+  let c = state.calls.get(ev.call_id);
+  if (ev.type === "call") { c = { ...ev.call, events: c ? c.events : [] }; state.calls.set(c.id, c); if (!isActive(c)) { state.typing = ""; real = false; } }
+  if (!c) return;
+  if (ev.type === "agent_token") { state.typing += ev.text; if (!real) { target.agent = 0.5 + Math.random() * 0.4; heard.agent = performance.now(); } }
+  else c.events.push(ev);
+  if (ev.type === "agent_start") state.typing = "";
+  if (ev.type === "agent_end") state.typing = "";
+  if (ev.type === "callee" && !real) { target.them = 0.7; heard.them = performance.now(); }
+  if (ev.type === "decision") { state.decisions.set(ev.decision.id, ev.decision); if (ev.decision.status === "pending") tell({ attention: true }); }
+  render();
+}
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = (m) => onEvent(JSON.parse(m.data));
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+/* the small wave in the corner, and the level sent to the menu bar icon */
+const canvas = $("wave"), g = canvas.getContext("2d"); let last = performance.now(), lastTell = 0, phase = 0;
+function draw(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; phase += dt;
+  const d = Math.min(window.devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  for (const who of ["agent", "them"]) { if (now - heard[who] > 160) target[who] *= Math.pow(0.02, dt); level[who] += (target[who] - level[who]) * Math.min(1, dt * (target[who] > level[who] ? 22 : 9)); }
+  const lead = level.agent >= level.them ? "agent" : "them", lv = Math.max(level.agent, level.them), n = 22, bw = w / n;
+  g.fillStyle = lead === "agent" ? "#f2f2f2" : "#ffd60a";
+  for (let i = 0; i < n; i++) {
+    const env = Math.pow(Math.sin(Math.PI * (i + 0.5) / n), 0.8), wob = 0.55 + 0.45 * Math.sin(i * 1.7 + phase * 8) * Math.sin(i * 0.37 + phase * 3.1), v = Math.max(1, lv * wob * env * h * 0.44);
+    g.globalAlpha = 0.35 + 0.65 * env; g.beginPath(); g.roundRect ? g.roundRect(i * bw + bw * 0.22, h / 2 - v, bw * 0.56, v * 2, 1.5) : g.rect(i * bw + bw * 0.22, h / 2 - v, bw * 0.56, v * 2); g.fill();
+  }
+  if (now - lastTell > 110) { lastTell = now; tell({ level: +lv.toFixed(2) }); }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+setInterval(() => { const c = current(); if (isActive(c)) render(); }, 1000);
+new ResizeObserver(() => tell({ height: Math.ceil($("root").getBoundingClientRect().height) })).observe($("root"));
+
+$("say").onkeydown = async (e) => { if (e.key !== "Enter") return; const text = $("say").value.trim(), c = current(); if (!text || !c) return; $("say").value = ""; try { await post(`/api/calls/${c.id}/instruct`, { text }); } catch (err) { fail(err.message); } };
+$("hangup").onclick = async () => { const c = current(); if (c) try { await post(`/api/calls/${c.id}/hangup`); } catch (e) { fail(e.message); } };
+CallLive.onChange = () => render();
+$("takeover").onclick = async () => {
+  const c = current(); if (!c) return;
+  if (!state.health.voice_client) { try { await CallLive.takeOverByPhone(c.id); } catch (e) { fail(e.message); } return; }
+  // The panel may not be allowed a microphone. If so, finish the hand-off in the window.
+  if (!CallLive.canJoin()) { tell({ action: "openWindow", path: "/?join=" + c.id }); return; }
+  try { await CallLive.join(c.id); } catch (e) { fail(e.message + " Opening the window instead."); tell({ action: "openWindow", path: "/?join=" + c.id }); if (!native) window.open("/?join=" + c.id, "_blank"); }
+};
+$("handback").onclick = async () => { try { await CallLive.handBack(); } catch (e) { fail(e.message); } };
+$("mute").onclick = () => CallLive.toggleMute();
+$("listen").onclick = () => { const c = current(); if (!c) return; CallLive.state.listening === c.id ? CallLive.stopListening() : CallLive.listen(c.id); };
+$("decbtn").onclick = () => { state.showAll = !state.showAll; render(); };
+$("openwin").onclick = () => { if (native) tell({ action: "openWindow" }); else window.open("/", "_blank"); };
+render(); connect();
+</script>
+</body>
+</html>

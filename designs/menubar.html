@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu bar · 24 designs</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #0c0d10; color: #e9eaee; font: 15px/1.45 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+.top { padding: 26px 28px 8px; max-width: 1500px; margin: 0 auto; }
+.top h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+.top p { margin: 0; color: #9096a3; max-width: 80ch; }
+.top a { color: #9db4ff; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 4px; }
+.filters button { font: inherit; font-size: 13px; color: #c9ccd4; background: #16181e; border: 1px solid #262a34; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.filters button.on { background: #e9eaee; color: #0c0d10; border-color: #e9eaee; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; padding: 18px 28px 60px; max-width: 1500px; margin: 0 auto; }
+.tile { cursor: pointer; }
+.frame { position: relative; width: 100%; aspect-ratio: 480 / 600; border-radius: 12px; overflow: hidden; border: 1px solid #262a34; }
+.tile:hover .frame { border-color: #6b7280; }
+.cap { display: flex; align-items: baseline; gap: 10px; margin-top: 9px; }
+.cap b { font-size: 13px; color: #6f7684; font-variant-numeric: tabular-nums; } .cap span { font-weight: 600; }
+.cap em { font-style: normal; color: #8a90a0; font-size: 12.5px; margin-left: auto; text-align: right; }
+
+/* a slice of desktop: 480 x 600, scaled to fit */
+.desk { position: absolute; left: 0; top: 0; width: 480px; height: 600px; transform-origin: 0 0; background: var(--wall); font-family: var(--font); color: var(--ink); font-size: 13.5px; line-height: 1.38; overflow: hidden; }
+.desk * { box-sizing: border-box; }
+.bar { position: absolute; left: 0; right: 0; top: 0; height: 26px; background: var(--barbg); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; color: var(--barink); font: 500 12.5px -apple-system, "SF Pro Text", system-ui, sans-serif; }
+.bar .g { opacity: 0.9; font-size: 12px; }
+.bar .batt { width: 22px; height: 11px; border: 1.2px solid currentColor; border-radius: 3px; position: relative; opacity: 0.9; } .bar .batt::after { content: ""; position: absolute; left: 1.5px; top: 1.5px; bottom: 1.5px; width: 62%; background: currentColor; border-radius: 1px; }
+.item { height: 20px; padding: 0 7px; border-radius: 5px; background: var(--itembg); color: var(--itemink); display: flex; align-items: center; gap: 5px; position: relative; font-variant-numeric: tabular-nums; }
+.mini { display: flex; align-items: center; gap: 2px; height: 14px; } .mini i { width: 2.5px; border-radius: 2px; background: currentColor; height: 3px; }
+.mdot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.badge { position: absolute; right: -3px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: none; box-shadow: 0 0 0 1.5px var(--barbg); }
+.desk.deciding .badge { display: block; }
+
+.pop { position: absolute; top: 34px; right: 18px; width: 336px; border-radius: var(--pr); border: var(--bw) solid var(--pline); background: var(--pbg); backdrop-filter: var(--blur); box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45); padding: 14px; display: flex; flex-direction: column; gap: 11px; }
+.ph { display: flex; align-items: center; gap: 10px; }
+.who { font-family: var(--head); font-weight: 700; font-size: 16px; letter-spacing: var(--track); text-transform: var(--case); }
+.sub { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.live { color: var(--ok); }
+.sp { flex: 1; }
+.rb { width: 34px; height: 34px; border-radius: var(--round); background: var(--btn); display: grid; place-items: center; font-size: 15px; flex: none; border: var(--bw) solid var(--btnline); }
+.rb.bad { color: var(--bad); } .rb.lg { width: 46px; height: 46px; font-size: 18px; }
+.pw { position: relative; border-radius: var(--r2); background: var(--well); overflow: hidden; border: var(--bw) solid var(--btnline); }
+.pw canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spk { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11.5px; color: var(--muted); }
+.spk b.a { color: var(--a); } .spk b.t { color: var(--t); } .spk b.w { color: var(--warn); }
+.pt { display: flex; flex-direction: column; gap: 6px; }
+.ln { font-size: 13px; } .ln small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; display: block; }
+.ln.a small { color: var(--a); } .ln.t small { color: var(--t); }
+.ln.live span::after { content: ""; display: inline-block; width: 5px; height: 12px; background: var(--a); margin-left: 3px; vertical-align: -2px; }
+.bub .ln { padding: 7px 10px; border-radius: var(--r2); max-width: 88%; } .bub .ln.a { background: var(--abg); align-self: flex-start; } .bub .ln.t { background: var(--tbg); align-self: flex-end; }
+.cap1 { text-align: center; font-size: 14.5px; min-height: 40px; } .cap1 .ln small { font-size: 10px; }
+.pd { border: var(--bw) solid var(--warn); background: var(--warnbg); border-radius: var(--r2); padding: 10px; display: none; }
+.pd .q { font-weight: 650; margin-bottom: 7px; font-size: 13px; }
+.pd .opts { display: flex; gap: 6px; } .pd .o { flex: 1; text-align: center; border: var(--bw) solid var(--btnline); background: var(--btn); border-radius: var(--r); padding: 6px 4px; font-size: 12.5px; }
+.pd .o.pick { outline: 2px solid var(--ok); }
+.pi { border: var(--bw) solid var(--btnline); background: var(--well); border-radius: var(--r); padding: 7px 10px; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.desk.deciding .pd { display: block; } .desk.deciding .pi.swap { display: none; }
+.pf { display: flex; gap: 6px; } .pb { flex: 1; text-align: center; border: var(--bw) solid var(--btnline); background: var(--btn); border-radius: var(--r); padding: 6px 4px; font-size: 12px; white-space: nowrap; }
+.pb.bad { color: var(--bad); }
+.rowc { display: flex; justify-content: center; gap: 16px; } .rowc div { text-align: center; font-size: 10.5px; color: var(--muted); } .rowc .rb { margin: 0 auto 4px; color: var(--ink); } .rowc .rb.bad { color: var(--bad); }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 0; } .g3 div { text-align: center; font-size: 10.5px; color: var(--muted); } .g3 .rb { margin: 0 auto 3px; color: var(--ink); }
+.favs { display: flex; gap: 8px; } .favs span { flex: 1; text-align: center; padding: 9px 4px; border-radius: var(--r); background: var(--btn); border: var(--bw) solid var(--btnline); font-size: 12px; font-weight: 600; }
+.dial { width: 176px; height: 176px; border-radius: 50%; margin: 0 auto; }
+.A-compact .pop { gap: 9px; } .A-compact .who { font-size: 14px; }
+
+.viewer { position: fixed; inset: 0; background: rgba(5, 6, 8, 0.94); display: none; z-index: 10; } .viewer.on { display: block; }
+.viewer .vbar { height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 20px; } .viewer .vbar b { font-size: 16px; } .viewer .vbar em { font-style: normal; color: #8a90a0; }
+.viewer button { font: inherit; color: #e9eaee; background: #1a1d24; border: 1px solid #2b303b; border-radius: 9px; padding: 6px 12px; cursor: pointer; }
+.viewer .hold { position: absolute; left: 0; right: 0; top: 54px; bottom: 0; } .viewer .hold .frame { position: absolute; border-radius: 14px; width: auto; aspect-ratio: auto; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Menu bar · 24 designs</h1>
+  <p><a href="index.html">← Back to the 50 call window designs</a><br>The call agent as a panel that drops from the Mac menu bar, the way your TV remote does. Each one runs the same looping demo call: the menu bar icon moves with the voices, and it shows a badge when a decision is waiting. Click a tile for full size, arrow keys to flip through.</p>
+  <div class="filters" id="filters"></div>
+</div>
+<div class="grid" id="grid"></div>
+<div class="viewer" id="viewer">
+  <div class="vbar"><b id="vname"></b><em id="vtags"></em><span style="flex:1"></span><button id="vprev">← Prev</button><button id="vnext">Next →</button><button id="vclose">Close (Esc)</button></div>
+  <div class="hold" id="vhold"></div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+const ARR = { classic: "classic panel", remote: "remote style", orb: "orb", chat: "transcript first", compact: "compact strip" };
+const M = (name, theme, arr, wave, icon, glass) => ({ name, theme, arr, wave, icon, glass });
+const MB = [
+  M("Glass Remote", "graphite", "remote", "ring", "bars", true), M("Glass Classic", "midnight", "classic", "strands", "pill", true), M("Glass Orb", "midnight", "orb", "orb", "bars", true),
+  M("Glass Chat", "midnight", "chat", "bars", "bars", true), M("Glass Strip", "graphite", "compact", "bars", "pill", true),
+  M("Frost Classic", "frost", "classic", "aurora", "bars", true), M("Frost Orb", "frost", "orb", "ring", "dot", true), M("Frost Strip", "frost", "compact", "strands", "pill", true),
+  M("Paper Chat", "paper", "chat", "history", "bars", false), M("Paper Classic", "paper", "classic", "bars", "pill", false),
+  M("Terminal Classic", "terminal", "classic", "scope", "pill", false), M("Terminal Strip", "terminal", "compact", "blocks", "bars", false),
+  M("Amber Remote", "amber", "remote", "ring", "bars", false), M("Ink Classic", "ink", "classic", "bars", "bars", false), M("Ink Strip", "ink", "compact", "scope", "pill", false),
+  M("Neon Orb", "neon", "orb", "orb", "bars", true), M("Neon Remote", "neon", "remote", "ring", "pill", true),
+  M("Ocean Classic", "ocean", "classic", "aurora", "bars", true), M("Ocean Orb", "ocean", "orb", "ring", "dot", true),
+  M("Sunset Remote", "sunset", "remote", "orb", "bars", true), M("Sunset Chat", "sunset", "chat", "strands", "pill", true),
+  M("Forest Strip", "forest", "compact", "dots", "bars", true), M("Candy Orb", "candy", "orb", "orb", "dot", true), M("Mocha Classic", "mocha", "classic", "strands", "pill", true),
+];
+const LIGHT = new Set(["paper", "frost", "ink", "newsprint", "candy"]);
+const DECISION = `<div class="pd"><div class="q">They want the last four digits of the card. Share them?</div><div class="opts"><span class="o">Share them</span><span class="o second">I'll take the call</span></div></div>`;
+const PARTS = {
+  classic: `<div class="ph"><div><div class="who">Acme Internet</div><div class="sub"><span class="live">Live</span> · <span class="tm">1:24</span> · Marco</div></div><span class="sp"></span><span class="rb bad">✕</span></div>
+    <div class="pw" style="height:92px"><canvas></canvas><div class="spk"></div></div><div class="pt" data-n="2"></div>${DECISION}<div class="pi swap">Tell the agent something privately…</div>
+    <div class="pf"><span class="pb">Take over</span><span class="pb">Voice ▾</span><span class="pb">Open window</span></div>`,
+  remote: `<div class="ph"><span class="rb bad">⏻</span><span class="sp"></span><div style="text-align:center"><div class="who">Acme Internet</div><div class="sub"><span class="live">Live</span> · <span class="tm">1:24</span></div></div><span class="sp"></span><span class="rb">⋯</span></div>
+    <div class="pw dial"><canvas></canvas><div class="spk" style="bottom:16px"></div></div>
+    <div class="g3"><div><span class="rb">✎</span>Instruct</div><div><span class="rb">☎</span>Take over</div><div><span class="rb">♪</span>Voice</div><div><span class="rb">⌗</span>Keypad</div><div><span class="rb">❚❚</span>Hold</div><div><span class="rb">▭</span>Window</div></div>
+    ${DECISION}<div class="pi swap">Type to the agent, then Return</div><div class="favs"><span>Acme</span><span>Cousin</span><span>Pizza</span></div>`,
+  orb: `<div class="ph"><div><div class="who">Acme Internet</div><div class="sub"><span class="live">Live</span> · <span class="tm">1:24</span></div></div><span class="sp"></span><span class="rb">⋯</span></div>
+    <div class="pw" style="height:196px;background:transparent;border-color:transparent"><canvas></canvas><div class="spk"></div></div><div class="pt cap1" data-n="1"></div>${DECISION}
+    <div class="rowc"><div><span class="rb lg">✎</span>Instruct</div><div><span class="rb lg">☎</span>Take over</div><div><span class="rb lg bad">✕</span>Hang up</div></div>`,
+  chat: `<div class="ph"><div><div class="who">Acme Internet</div><div class="sub"><span class="live">Live</span> · <span class="tm">1:24</span> · Marco</div></div><span class="sp"></span><span class="rb bad">✕</span></div>
+    <div class="pw" style="height:40px"><canvas></canvas></div><div class="pt bub" data-n="4" style="min-height:190px;justify-content:flex-end"></div>${DECISION}<div class="pi">Tell the agent something privately…</div>`,
+  compact: `<div class="ph"><div class="pw" style="width:132px;height:44px;flex:none"><canvas></canvas></div><div><div class="who">Acme Internet</div><div class="sub"><span class="live">Live</span> · <span class="tm">1:24</span></div></div><span class="sp"></span><span class="rb bad">✕</span></div>
+    <div class="pt" data-n="1"></div>${DECISION}`,
+};
+function icon(kind) {
+  const bars = '<span class="mini"><i></i><i></i><i></i><i></i></span>';
+  return `<span class="item">${kind === "dot" ? '<span class="mdot"></span>' : bars}${kind === "pill" ? '<span class="tm">1:24</span>' : ""}<span class="badge"></span></span>`;
+}
+function build(d) {
+  const th = { ...base, ...THEMES[d.theme] }, light = LIGHT.has(d.theme), s = document.createElement("div");
+  s.className = "desk A-" + d.arr;
+  const vars = { ...th,
+    wall: light ? "linear-gradient(150deg, #c9d6e8 0%, #e9dfd2 55%, #d7c7b5 100%)" : "linear-gradient(150deg, #2a2118 0%, #3d2a17 40%, #15131a 100%)",
+    barbg: light ? "rgba(255,255,255,0.55)" : "rgba(20,18,16,0.55)", barink: light ? "#1b1b1b" : "#f2f2f2",
+    itembg: th.a, itemink: light ? "#ffffff" : th.bg,
+    pbg: d.glass ? `color-mix(in srgb, ${th.panel} 66%, transparent)` : th.panel, blur: d.glass ? "blur(28px) saturate(1.5)" : "none",
+    pline: d.glass ? `color-mix(in srgb, ${th.ink} 16%, transparent)` : th.line, pr: th.r === "0" ? "0" : th.r === "2px" ? "4px" : "20px", r2: th.r === "0" ? "0" : th.r === "2px" ? "3px" : "13px",
+    round: th.r === "0" || th.r === "2px" ? th.r : "50%", btn: `color-mix(in srgb, ${th.ink} 9%, transparent)`, btnline: `color-mix(in srgb, ${th.ink} 11%, transparent)`, well: `color-mix(in srgb, ${th.ink} 5%, transparent)`,
+  };
+  if (d.theme === "ink") { vars.itembg = "#000"; vars.itemink = "#fff"; vars.btn = "#fff"; vars.btnline = "#000"; vars.well = "#fff"; }
+  for (const [k, v] of Object.entries(vars)) if (typeof v === "string") s.style.setProperty("--" + k, v);
+  s.innerHTML = `<div class="bar"><span class="g">44 GB</span><span class="g">☾</span>${icon(d.icon)}<span class="g">◠</span><span class="batt"></span><span>Wed Dec 2&nbsp; 3:02 PM</span></div><div class="pop">${PARTS[d.arr]}</div>`;
+  const canvas = s.querySelector("canvas"), round = ["orb", "ring"].includes(d.wave);
+  const opts = { mid: round ? 0.48 : ["lanes", "blocks"].includes(d.wave) ? 0.55 : 0.5, sharp: th.r === "0" || th.r === "2px", glow: ["terminal", "amber", "neon"].includes(d.theme), font: th.font };
+  return { el: s, d, th, canvas, g: canvas.getContext("2d"), opts, key: "", pt: s.querySelector(".pt"), spk: s.querySelector(".spk"), tms: s.querySelectorAll(".tm"), second: s.querySelector(".second"), mini: s.querySelectorAll(".mini i"), mdot: s.querySelector(".mdot"), visible: false };
+}
+function paint(v) {
+  const r = v.canvas, cw = r.clientWidth, ch = r.clientHeight; if (!cw) return;
+  if (r.width !== Math.round(cw * 2)) { r.width = Math.round(cw * 2); r.height = Math.round(ch * 2); }
+  v.g.setTransform(2, 0, 0, 2, 0, 0); v.g.clearRect(0, 0, cw, ch); v.g.globalAlpha = 1;
+  WAVES[v.d.wave](v.g, cw, ch, v.th, v.opts); v.g.globalAlpha = 1;
+  const lv = Math.max(demo.a, demo.t);
+  v.mini.forEach((b, i) => { b.style.height = 3 + lv * N(i * 3, demo.phase) * 11 + "px"; });
+  if (v.mdot) v.mdot.style.transform = `scale(${0.7 + lv * 0.6})`;
+  if (v.key === demo.key) return; v.key = demo.key;
+  const n = v.pt ? +v.pt.dataset.n : 0, lines = transcriptFor().filter((x) => x[0] !== "s").slice(-n);
+  if (v.pt) v.pt.replaceChildren(...lines.map(([who, text, live]) => { const e = document.createElement("div"), sm = document.createElement("small"), sp = document.createElement("span"); e.className = "ln " + who + (live ? " live" : ""); sm.textContent = who === "a" ? "AGENT" : "ACME"; sp.textContent = text; e.append(sm, sp); return e; }));
+  if (v.spk) { const [cls, name, rest] = speakerFor(), b = document.createElement("b"); b.className = cls; b.textContent = name === "Waiting on your decision" ? "Needs you" : name; v.spk.replaceChildren(b, document.createTextNode(rest)); }
+  v.el.classList.toggle("deciding", demo.deciding); v.second.classList.toggle("pick", demo.picked);
+  const secs = 84 + Math.floor(demo.phase % 60), text = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`; v.tms.forEach((t) => { t.textContent = text; });
+}
+
+const views = [], grid = document.getElementById("grid");
+const seen = new IntersectionObserver((es) => { for (const e of es) e.target._view.visible = e.isIntersecting; }, { rootMargin: "120px" });
+const fit = new ResizeObserver((es) => { for (const e of es) e.target.querySelector(".desk").style.transform = `scale(${e.contentRect.width / 480})`; });
+MB.forEach((d, i) => {
+  const tile = document.createElement("div"), frame = document.createElement("div"), cap = document.createElement("div"), v = build(d);
+  tile.className = "tile"; tile.dataset.arr = d.arr; frame.className = "frame"; cap.className = "cap"; frame.append(v.el); frame._view = v; seen.observe(frame); fit.observe(frame);
+  cap.innerHTML = `<b>M${String(i + 1).padStart(2, "0")}</b><span></span><em></em>`; cap.children[1].textContent = d.name; cap.children[2].textContent = `${ARR[d.arr]} · ${WAVE_NAMES[d.wave]}`;
+  tile.append(frame, cap); tile.onclick = () => openViewer(i); grid.append(tile); views.push(v);
+});
+const filters = document.getElementById("filters");
+for (const [key, label] of [["all", "All 24"], ...Object.entries(ARR)]) {
+  const b = document.createElement("button"); b.textContent = label.charAt(0).toUpperCase() + label.slice(1); if (key === "all") b.className = "on";
+  b.onclick = () => { for (const x of filters.children) x.classList.toggle("on", x === b); for (const t of grid.children) t.style.display = key === "all" || t.dataset.arr === key ? "" : "none"; };
+  filters.append(b);
+}
+const viewer = document.getElementById("viewer"), hold = document.getElementById("vhold"); let big = null, bigIndex = 0;
+function layoutBig() { if (!big) return; const s = Math.min((hold.clientWidth - 40) / 480, (hold.clientHeight - 30) / 600), f = hold.firstChild; f.style.width = 480 * s + "px"; f.style.height = 600 * s + "px"; f.style.left = (hold.clientWidth - 480 * s) / 2 + "px"; f.style.top = (hold.clientHeight - 600 * s) / 2 + "px"; big.el.style.transform = `scale(${s})`; }
+function openViewer(i) {
+  bigIndex = (i + MB.length) % MB.length; const d = MB[bigIndex]; big = build(d); const f = document.createElement("div"); f.className = "frame"; f.append(big.el); hold.replaceChildren(f);
+  document.getElementById("vname").textContent = `M${String(bigIndex + 1).padStart(2, "0")} · ${d.name}`; document.getElementById("vtags").textContent = `${ARR[d.arr]} · ${WAVE_NAMES[d.wave]} · ${d.theme}${d.glass ? " · glass" : ""}`;
+  viewer.classList.add("on"); layoutBig();
+}
+function closeViewer() { viewer.classList.remove("on"); big = null; hold.replaceChildren(); }
+document.getElementById("vclose").onclick = closeViewer; document.getElementById("vprev").onclick = () => openViewer(bigIndex - 1); document.getElementById("vnext").onclick = () => openViewer(bigIndex + 1);
+addEventListener("resize", layoutBig);
+addEventListener("keydown", (e) => { if (!big) return; if (e.key === "Escape") closeViewer(); if (e.key === "ArrowRight") openViewer(bigIndex + 1); if (e.key === "ArrowLeft") openViewer(bigIndex - 1); });
+function loop(now) { advance(now); if (big) paint(big); else for (const v of views) if (v.visible) paint(v); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
